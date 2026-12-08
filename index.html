@@ -16,6 +16,10 @@
   .search input { width:100%; font-size:16px; padding:10px 12px; border:1px solid #bbb;
                   border-radius:8px; background:#fff; }
   .search .count { font-size:12px; color:#666; margin:6px 2px 2px; }
+  .chips { display:flex; gap:6px; margin-top:8px; flex-wrap:wrap; }
+  .chip { font-size:13px; padding:5px 14px; border-radius:999px; border:1px solid #2e4a34;
+          background:#fff; color:#2e4a34; cursor:pointer; }
+  .chip.on { background:#2e4a34; color:#fff; font-weight:bold; }
   main { padding:6px 12px 20px; display:grid; grid-template-columns:1fr; gap:10px; }
   @media (min-width:700px) { main { grid-template-columns:1fr 1fr; } }
   @media (min-width:1050px) { main { grid-template-columns:1fr 1fr 1fr; } }
@@ -49,6 +53,7 @@
 </header>
 <div class="search">
   <input id="q" type="search" placeholder="タイトル・出版社・キーワードで検索（例：血統、MOTHER、冬樹社）">
+  <div class="chips" id="chips"></div>
   <div class="count" id="count"></div>
 </div>
 <main id="grid"></main>
@@ -62,6 +67,7 @@ const BOOKS = [
   {
     id: 'mother-manual',
     title: 'MOTHER 完全攻略マニュアル',
+    cat: 'ゲーム',
     publisher: '冬樹社', year: 1989, machine: 'ファミコン', rank: 'S',
     isbn: '9784809280115', cover: 'cover-mother-manual.jpg',
     rule: '上限なし（別格）。見つけたら即連絡して相場確認',
@@ -75,6 +81,7 @@ const BOOKS = [
   {
     id: 'kettou-taikei',
     title: 'サラブレッド血統大系〈日本〉',
+    cat: '競馬',
     publisher: 'サラブレッド血統センター（白井透）', year: null, machine: '競馬', rank: 'S',
     isbn: '', cover: 'cover-kettou-taikei.jpg',
     rule: '上限例外・要連絡枠。2,000円以下なら要即確認',
@@ -87,6 +94,7 @@ const BOOKS = [
   {
     id: 'mother-hissho',
     title: 'MOTHER 完全版 必勝攻略法',
+    cat: 'ゲーム',
     publisher: '双葉社', year: 1989, machine: 'ファミコン', rank: 'A',
     isbn: '', cover: 'cover-mother-hissho.jpg',
     rule: 'FC攻略本ルール：300円前後',
@@ -100,6 +108,7 @@ const BOOKS = [
   {
     id: 'mother-tanken',
     title: 'MOTHER 探検マニュアル',
+    cat: 'ゲーム',
     publisher: 'ビジネス・アスキー', year: 1989, machine: 'ファミコン', rank: 'A',
     isbn: '4-89366-246-5', cover: 'cover-mother-tanken.jpg',
     rule: 'FC攻略本ルール：300円前後',
@@ -114,6 +123,7 @@ const BOOKS = [
   {
     id: 'mother-kanzen',
     title: 'MOTHER 完全攻略本',
+    cat: 'ゲーム',
     publisher: '辰巳出版（アソコンブックス）', year: 1989, machine: 'ファミコン', rank: 'A',
     isbn: '', cover: 'cover-mother-kanzen.jpg',
     rule: 'FC攻略本ルール：300円前後',
@@ -129,6 +139,7 @@ const BOOKS = [
   {
     id: 'mother-technique',
     title: 'MOTHER 完全攻略テクニックブック',
+    cat: 'ゲーム',
     publisher: '徳間コミュニケーションズ', year: 1989, machine: 'ファミコン', rank: 'A',
     isbn: '', cover: 'cover-mother-technique.jpg',
     rule: 'FC攻略本ルール：300円前後',
@@ -161,7 +172,7 @@ function render(list) {
       '<img src="' + b.cover + '" alt="' + b.title + ' の表紙">' +
       '<div class="info">' +
         '<div class="title"><span class="rank ' + (b.rank === 'S' ? 'rankS' : 'rankA') + '">' + b.rank + '</span>' + b.title + '</div>' +
-        '<div class="meta">' + b.publisher + (b.year ? ' / ' + b.year + '年' : '') + ' / ' + b.machine + (b.isbn ? ' / ISBN ' + b.isbn : '') + '</div>' +
+        '<div class="meta">' + b.publisher + (b.year ? ' / ' + b.year + '年' : '') + ' / ' + b.machine + (b.cat ? ' / ' + b.cat : '') + (b.isbn ? ' / ISBN ' + b.isbn : '') + '</div>' +
         '<div class="market">相場 <b>' + yen(Math.min(...prices)) + '〜' + yen(Math.max(...prices)) + '</b> <span class="n">中央値 ' + yen(med) + '・' + prices.length + '件</span></div>' +
         '<div class="rule">仕入れ目安：' + b.rule + '</div>' +
         '<div class="note">' + b.note + '</div>' +
@@ -172,15 +183,30 @@ function render(list) {
     grid.appendChild(card);
   }
 }
-document.getElementById('q').addEventListener('input', (e) => {
-  const q = e.target.value.trim().toLowerCase();
-  if (!q) { render(BOOKS); return; }
-  const words = q.split(/\s+/);
+let curCat = 'すべて';
+function applyFilter() {
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  const words = q ? q.split(/\s+/) : [];
   render(BOOKS.filter(b => {
-    const hay = (b.title + ' ' + b.publisher + ' ' + b.machine + ' ' + b.keywords).toLowerCase();
+    if (curCat !== 'すべて' && b.cat !== curCat) return false;
+    const hay = (b.title + ' ' + b.publisher + ' ' + b.machine + ' ' + (b.cat || '') + ' ' + b.keywords).toLowerCase();
     return words.every(w => hay.includes(w));
   }));
-});
+}
+const cats = ['すべて', ...new Set(BOOKS.map(b => b.cat).filter(Boolean))];
+const chipsEl = document.getElementById('chips');
+for (const c of cats) {
+  const btn = document.createElement('button');
+  btn.className = 'chip' + (c === curCat ? ' on' : '');
+  btn.textContent = c;
+  btn.addEventListener('click', () => {
+    curCat = c;
+    chipsEl.querySelectorAll('.chip').forEach(el => el.classList.toggle('on', el.textContent === c));
+    applyFilter();
+  });
+  chipsEl.appendChild(btn);
+}
+document.getElementById('q').addEventListener('input', applyFilter);
 render(BOOKS);
 </script>
 </body>

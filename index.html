@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>売値ずかん（試作）| 古本・攻略本の相場メモ</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: sans-serif; background:#f4f1ea; color:#222; }
+  header { background:#2e4a34; color:#fff; padding:14px 16px 10px; }
+  header h1 { font-size:20px; margin:0 0 2px; }
+  header p { margin:0; font-size:12px; opacity:.85; }
+  .badge { display:inline-block; background:#e8a13a; color:#222; font-size:11px; font-weight:bold;
+           border-radius:4px; padding:1px 7px; margin-left:6px; vertical-align:middle; }
+  .search { position:sticky; top:0; z-index:5; background:#f4f1ea; padding:10px 12px 4px; }
+  .search input { width:100%; font-size:16px; padding:10px 12px; border:1px solid #bbb;
+                  border-radius:8px; background:#fff; }
+  .search .count { font-size:12px; color:#666; margin:6px 2px 2px; }
+  main { padding:6px 12px 20px; display:grid; grid-template-columns:1fr; gap:10px; }
+  @media (min-width:700px) { main { grid-template-columns:1fr 1fr; } }
+  @media (min-width:1050px) { main { grid-template-columns:1fr 1fr 1fr; } }
+  .card { background:#fff; border-radius:10px; padding:10px; display:flex; gap:10px;
+          box-shadow:0 1px 4px rgba(0,0,0,.12); }
+  .card img { width:84px; height:auto; align-self:flex-start; border-radius:4px; border:1px solid #ddd; }
+  .info { flex:1; min-width:0; }
+  .title { font-size:15px; font-weight:bold; line-height:1.35; }
+  .meta { font-size:12px; color:#555; margin-top:2px; }
+  .rank { display:inline-block; font-size:11px; font-weight:bold; color:#fff; border-radius:4px;
+          padding:0 6px; margin-right:4px; }
+  .rankS { background:#c0392b; } .rankA { background:#2e7d32; }
+  .market { margin-top:6px; font-size:14px; }
+  .market b { font-size:16px; color:#1a5c2e; }
+  .market .n { font-size:11px; color:#777; }
+  .rule { margin-top:4px; font-size:12px; background:#fdf3d8; border-radius:6px; padding:4px 8px; }
+  .note { margin-top:4px; font-size:12px; color:#444; line-height:1.5; }
+  details { margin-top:6px; }
+  summary { font-size:12px; color:#2e6da4; cursor:pointer; }
+  .listing { font-size:12px; margin-top:4px; line-height:1.6; }
+  .listing a { color:#2e6da4; text-decoration:none; }
+  .listing .src { color:#888; }
+  footer { padding:0 16px 24px; font-size:11px; color:#777; line-height:1.6; }
+  .none { padding:24px; text-align:center; color:#888; font-size:14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>売値ずかん<span class="badge">試作</span></h1>
+  <p>狩りリストの本が「いくらで売れるか」を表紙で引くための図鑑。価格は 2026-12-08 時点の出品価格＋参考記録（売り切れ相場は運用で蓄積していく）。</p>
+</header>
+<div class="search">
+  <input id="q" type="search" placeholder="タイトル・出版社・キーワードで検索（例：血統、MOTHER、冬樹社）">
+  <div class="count" id="count"></div>
+</div>
+<main id="grid"></main>
+<div class="none" id="none" style="display:none;">該当なし</div>
+<footer>
+  判定の基本（狩りリストより）：販売価格 − 手数料 − 送料 − 仕入れ ＞ 1,000円 にならないものは買わない。<br>
+  表紙サムネは現物照合用に強圧縮（各4〜11KB）してある。運用：📚 みなみ（古本担当）。
+</footer>
+<script>
+const BOOKS = [
+  {
+    id: 'mother-manual',
+    title: 'MOTHER 完全攻略マニュアル',
+    publisher: '冬樹社', year: 1989, machine: 'ファミコン', rank: 'S',
+    isbn: '9784809280115', cover: 'cover-mother-manual.jpg',
+    rule: '上限なし（別格）。見つけたら即連絡して相場確認',
+    note: '青い表紙＋赤い帽子の少年が目印。袋とじマル秘データつき。似た名前の本が多いので、出版社「冬樹社」を必ず確認すること。駿河屋の買取は状態により高額（30万円の掲載例あり）。',
+    keywords: 'mother マザー 完全攻略マニュアル 冬樹社 とうじゅしゃ 決定版',
+    listings: [
+      { price: 63000, src: '駿河屋', label: '中古（不備有）販売価格 ※数か月前の記録', url: 'https://www.suruga-ya.jp/product/detail/179017819?branch_number=1001' },
+      { price: 138000, src: '駿河屋マケプレ', label: '出品価格 ※参考', url: 'https://www.suruga-ya.jp/product/detail/179017819?branch_number=1001' }
+    ]
+  },
+  {
+    id: 'kettou-taikei',
+    title: 'サラブレッド血統大系〈日本〉',
+    publisher: 'サラブレッド血統センター（白井透）', year: null, machine: '競馬', rank: 'S',
+    isbn: '', cover: 'cover-kettou-taikei.jpg',
+    rule: '上限例外・要連絡枠。2,000円以下なら要即確認',
+    note: 'B4判・超分厚い・函入り・定価36,000円・限定3,000部。緑色の函が目印（写真は函の傷みありの出品）。重いので売るならヤフオク（送料落札者負担）向き。古書店では8,000〜22,000円。',
+    keywords: '血統 血統大系 サラブレッド 白井透 競馬 けっとう',
+    listings: [
+      { price: 7500, src: 'メルカリ', label: '出品中（函あり・ヤケ破れ傷み）', url: 'https://jp.mercari.com/shops/product/2JTzAddEGBE2cnPipQxQac' }
+    ]
+  },
+  {
+    id: 'mother-hissho',
+    title: 'MOTHER 完全版 必勝攻略法',
+    publisher: '双葉社', year: 1989, machine: 'ファミコン', rank: 'A',
+    isbn: '', cover: 'cover-mother-hissho.jpg',
+    rule: 'FC攻略本ルール：300円前後',
+    note: '「必勝攻略法」は双葉社。冬樹社の完全攻略マニュアルとは別物。完璧攻略シリーズ。',
+    keywords: 'mother マザー 必勝攻略法 双葉社 ふたばしゃ 完全版',
+    listings: [
+      { price: 3200, src: 'メルカリ', label: '出品中（初版）', url: 'https://jp.mercari.com/item/m99466913645' },
+      { price: 6050, src: 'メルカリ', label: '出品中', url: 'https://jp.mercari.com/item/m99466913645' }
+    ]
+  },
+  {
+    id: 'mother-tanken',
+    title: 'MOTHER 探検マニュアル',
+    publisher: 'ビジネス・アスキー', year: 1989, machine: 'ファミコン', rank: 'A',
+    isbn: '4-89366-246-5', cover: 'cover-mother-tanken.jpg',
+    rule: 'FC攻略本ルール：300円前後',
+    note: '「探検マニュアル」はビジネス・アスキー。定価580円。名前が本命と似ているので要注意。',
+    keywords: 'mother マザー 探検マニュアル アスキー たんけん',
+    listings: [
+      { price: 3300, src: 'メルカリ', label: '出品中', url: 'https://jp.mercari.com/item/m42328328495' },
+      { price: 3587, src: 'メルカリ', label: '出品中', url: 'https://jp.mercari.com/item/m42328328495' },
+      { price: 3800, src: 'メルカリ', label: '出品中（カバー・帯なし、ヤケあり）', url: 'https://jp.mercari.com/item/m42328328495' }
+    ]
+  },
+  {
+    id: 'mother-kanzen',
+    title: 'MOTHER 完全攻略本',
+    publisher: '辰巳出版（アソコンブックス）', year: 1989, machine: 'ファミコン', rank: 'A',
+    isbn: '', cover: 'cover-mother-kanzen.jpg',
+    rule: 'FC攻略本ルール：300円前後',
+    note: '「完全攻略本」は辰巳出版。冬樹社の「完全攻略マニュアル」とは別物。タイトルが紛らわしい筆頭。',
+    keywords: 'mother マザー 完全攻略本 辰巳出版 たつみ アソコンブックス',
+    listings: [
+      { price: 2000, src: 'メルカリ', label: '出品中', url: 'https://jp.mercari.com/shops/product/7n9gS4Z44sgdRGuicaxxNY' },
+      { price: 2100, src: 'メルカリ', label: '出品中（駿河屋メルカリ店）', url: 'https://jp.mercari.com/shops/product/7n9gS4Z44sgdRGuicaxxNY' },
+      { price: 2899, src: 'メルカリ', label: '出品中（初版）', url: 'https://jp.mercari.com/shops/product/7n9gS4Z44sgdRGuicaxxNY' },
+      { price: 5000, src: 'メルカリ', label: '出品中', url: 'https://jp.mercari.com/shops/product/7n9gS4Z44sgdRGuicaxxNY' }
+    ]
+  },
+  {
+    id: 'mother-technique',
+    title: 'MOTHER 完全攻略テクニックブック',
+    publisher: '徳間コミュニケーションズ', year: 1989, machine: 'ファミコン', rank: 'A',
+    isbn: '', cover: 'cover-mother-technique.jpg',
+    rule: 'FC攻略本ルール：300円前後',
+    note: '「完全攻略テクニックブック」は徳間。1と2の2冊がある（セット出品あり）。冬樹社の本命とは別物。',
+    keywords: 'mother マザー テクニックブック 徳間 とくま 完全攻略',
+    listings: [
+      { price: 2400, src: 'メルカリ', label: '出品中（1巻・初版）', url: 'https://jp.mercari.com/item/m97373427571' },
+      { price: 5400, src: 'メルカリ', label: '出品中（1・2巻セット）', url: 'https://jp.mercari.com/item/m97373427571' }
+    ]
+  }
+];
+
+const yen = (n) => '¥' + n.toLocaleString('ja-JP');
+function median(arr) {
+  const s = [...arr].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2);
+}
+function render(list) {
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  document.getElementById('none').style.display = list.length ? 'none' : 'block';
+  document.getElementById('count').textContent = list.length + ' 冊';
+  for (const b of list) {
+    const prices = b.listings.map(l => l.price);
+    const med = median(prices);
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML =
+      '<img src="' + b.cover + '" alt="' + b.title + ' の表紙">' +
+      '<div class="info">' +
+        '<div class="title"><span class="rank ' + (b.rank === 'S' ? 'rankS' : 'rankA') + '">' + b.rank + '</span>' + b.title + '</div>' +
+        '<div class="meta">' + b.publisher + (b.year ? ' / ' + b.year + '年' : '') + ' / ' + b.machine + (b.isbn ? ' / ISBN ' + b.isbn : '') + '</div>' +
+        '<div class="market">相場 <b>' + yen(Math.min(...prices)) + '〜' + yen(Math.max(...prices)) + '</b> <span class="n">中央値 ' + yen(med) + '・' + prices.length + '件</span></div>' +
+        '<div class="rule">仕入れ目安：' + b.rule + '</div>' +
+        '<div class="note">' + b.note + '</div>' +
+        '<details><summary>価格の内訳（' + prices.length + '件）</summary>' +
+          b.listings.map(l => '<div class="listing">' + yen(l.price) + ' <span class="src">' + l.src + '・' + l.label + '</span> <a href="' + l.url + '" target="_blank" rel="noopener">見る</a></div>').join('') +
+        '</details>' +
+      '</div>';
+    grid.appendChild(card);
+  }
+}
+document.getElementById('q').addEventListener('input', (e) => {
+  const q = e.target.value.trim().toLowerCase();
+  if (!q) { render(BOOKS); return; }
+  const words = q.split(/\s+/);
+  render(BOOKS.filter(b => {
+    const hay = (b.title + ' ' + b.publisher + ' ' + b.machine + ' ' + b.keywords).toLowerCase();
+    return words.every(w => hay.includes(w));
+  }));
+});
+render(BOOKS);
+</script>
+</body>
+</html>
